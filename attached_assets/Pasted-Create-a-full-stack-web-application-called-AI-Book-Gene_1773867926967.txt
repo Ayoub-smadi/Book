@@ -1,0 +1,192 @@
+Create a full-stack web application called **"AI Book Generator Pro"**.
+
+---
+
+### 🎯 Main Goal:
+
+Allow users to generate a **complete, high-quality, human-like book** ready for publishing on Amazon KDP, with full control over chapters and word count.
+
+---
+
+### 🧱 Tech Stack:
+
+* Frontend: React + Tailwind CSS (Dark Mode)
+* Backend: Node.js + Express
+* Database: PostgreSQL (or SQLite)
+* AI Integration: OpenAI API
+* PDF Generation: pdfkit or jsPDF
+
+---
+
+### 🌐 Features:
+
+#### 1. Landing Page:
+
+* Modern UI
+* Navbar: Home | Generate Book
+* Hero:
+
+  * "Create Your Own Book with AI"
+  * Button: Generate Book
+
+---
+
+#### 2. Generate Book Page:
+
+### 📝 Form Inputs:
+
+* Book Title
+* Subtitle (optional)
+* Author Name
+* Category (Fiction, Business, Self Development, etc.)
+* Target Audience
+* Tone & Style (Engaging, Emotional, Professional)
+* Point of View (First Person / Third Person)
+
+### 🔥 NEW OPTIONS:
+
+* Number of Chapters (min: 3, max: 20)
+* Words per Chapter (e.g., 800 – 3000)
+* Total Book Length (auto-calculated or user-defined)
+
+👉 Button: Generate Book
+
+---
+
+### ⚙️ Backend Logic:
+
+#### Step 1: Generate Outline
+
+Prompt:
+"Create a detailed outline for a book titled [TITLE], with exactly [NUMBER_OF_CHAPTERS] chapters. Each chapter must have a clear title and short summary."
+
+---
+
+#### Step 2: Generate Chapters (IMPORTANT)
+
+For each chapter:
+
+Prompt:
+"Write a full chapter for a book titled [TITLE].
+
+Chapter title: [CHAPTER_TITLE]
+
+Requirements:
+
+* Write approximately [WORDS_PER_CHAPTER] words
+* Use natural, human-like writing style
+* Avoid robotic or AI-like tone
+* Use storytelling, emotions, and realistic examples
+* Vary sentence structure
+* Add dialogue if appropriate
+* Make the reader feel engaged
+* Do NOT repeat ideas
+* Make each chapter unique and valuable
+
+Write as if you are a professional author writing a best-selling book."
+
+---
+
+#### Step 3: Book Description (KDP Style)
+
+Prompt:
+"Write a compelling Amazon KDP book description that hooks the reader emotionally and encourages purchase."
+
+---
+
+#### Step 4: Optional Content:
+
+* Generate Introduction
+* Generate Conclusion
+* Generate Dedication Page
+
+---
+
+### 🖼️ Images:
+
+* Add relevant images per chapter using Unsplash API
+* Or generate simple AI images
+
+---
+
+### 📄 PDF Generation:
+
+Combine:
+
+* Cover Page
+* Title Page
+* Table of Contents
+* Chapters
+* Images
+
+👉 Button: Download Full Book as PDF
+
+---
+
+### 🎨 UI Requirements:
+
+* Dark Mode 🌙
+* Responsive
+* Cards layout
+* Progress bar while generating
+* Loading animation
+
+---
+
+### 💾 Database (Optional):
+
+Store:
+
+* Book metadata
+* Chapters
+* Generated content
+
+---
+
+### ⚡ Important Rules:
+
+* Writing MUST feel 100% human
+* No repetitive phrases
+* No generic AI text
+* Use rich vocabulary
+* Make content publish-ready
+
+---
+
+### 🚀 Bonus:
+
+* Allow editing chapters before download
+* Regenerate specific chapter
+* Export as DOCX
+
+---
+
+### 📁 Structure:
+
+* /client
+* /server
+* /components
+* /pages
+* /services
+
+---
+
+### 🔐 Environment Variables:
+
+* OPENAI_API_KEY
+
+---
+
+### 🎯 Final Result:
+
+A working application where the user:
+
+1. Enters book details
+2. Chooses number of chapters + word count
+3. Clicks Generate
+4. Gets a full book
+5. Downloads it as PDF
+
+---
+
+Make the code clean, scalable, and production-ready.

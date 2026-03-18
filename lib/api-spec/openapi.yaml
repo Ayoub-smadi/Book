@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI Book Generator Pro API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: books
+    description: Book generation and management
 paths:
   /healthz:
     get:
@@ -24,6 +25,109 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /books:
+    get:
+      operationId: getBooks
+      tags: [books]
+      summary: List all books
+      responses:
+        "200":
+          description: List of books
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Book"
+
+    post:
+      operationId: createBook
+      tags: [books]
+      summary: Create a new book record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookBody"
+      responses:
+        "201":
+          description: Created book
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+
+  /books/{id}:
+    get:
+      operationId: getBook
+      tags: [books]
+      summary: Get a book by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Book with chapters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookWithChapters"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      operationId: deleteBook
+      tags: [books]
+      summary: Delete a book
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /books/{id}/chapters/{chapterId}:
+    patch:
+      operationId: updateChapter
+      tags: [books]
+      summary: Update a chapter's content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: chapterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateChapterBody"
+      responses:
+        "200":
+          description: Updated chapter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Chapter"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +138,186 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    CreateBookBody:
+      type: object
+      properties:
+        title:
+          type: string
+        subtitle:
+          type: ["string", "null"]
+        authorName:
+          type: string
+        category:
+          type: string
+        targetAudience:
+          type: string
+        toneStyle:
+          type: string
+        pointOfView:
+          type: string
+        numberOfChapters:
+          type: integer
+        wordsPerChapter:
+          type: integer
+      required:
+        - title
+        - authorName
+        - category
+        - targetAudience
+        - toneStyle
+        - pointOfView
+        - numberOfChapters
+        - wordsPerChapter
+
+    Book:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        subtitle:
+          type: ["string", "null"]
+        authorName:
+          type: string
+        category:
+          type: string
+        targetAudience:
+          type: string
+        toneStyle:
+          type: string
+        pointOfView:
+          type: string
+        numberOfChapters:
+          type: integer
+        wordsPerChapter:
+          type: integer
+        status:
+          type: string
+        bookDescription:
+          type: ["string", "null"]
+        introduction:
+          type: ["string", "null"]
+        conclusion:
+          type: ["string", "null"]
+        dedication:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - title
+        - authorName
+        - category
+        - targetAudience
+        - toneStyle
+        - pointOfView
+        - numberOfChapters
+        - wordsPerChapter
+        - status
+        - createdAt
+        - updatedAt
+
+    Chapter:
+      type: object
+      properties:
+        id:
+          type: integer
+        bookId:
+          type: integer
+        chapterNumber:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: ["string", "null"]
+        content:
+          type: ["string", "null"]
+        wordCount:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - bookId
+        - chapterNumber
+        - title
+        - createdAt
+        - updatedAt
+
+    BookWithChapters:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        subtitle:
+          type: ["string", "null"]
+        authorName:
+          type: string
+        category:
+          type: string
+        targetAudience:
+          type: string
+        toneStyle:
+          type: string
+        pointOfView:
+          type: string
+        numberOfChapters:
+          type: integer
+        wordsPerChapter:
+          type: integer
+        status:
+          type: string
+        bookDescription:
+          type: ["string", "null"]
+        introduction:
+          type: ["string", "null"]
+        conclusion:
+          type: ["string", "null"]
+        dedication:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Chapter"
+      required:
+        - id
+        - title
+        - authorName
+        - category
+        - targetAudience
+        - toneStyle
+        - pointOfView
+        - numberOfChapters
+        - wordsPerChapter
+        - status
+        - createdAt
+        - updatedAt
+        - chapters
+
+    UpdateChapterBody:
+      type: object
+      properties:
+        content:
+          type: string
+        title:
+          type: string
+      required: []

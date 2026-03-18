@@ -1,0 +1,15 @@
+packages:
+  "framer-motion": "For page transitions, smooth entering animations, and progress bar animations"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility for safely merging Tailwind CSS classes without style conflicts"
+  "date-fns": "For formatting book creation dates beautifully"
+
+images:
+  - path: "artifacts/book-generator/public/images/hero-bg.png"
+    description: "Deep navy and rich purple abstract gradient mesh background with soft cinematic lighting and subtle ethereal particles"
+    aspect_ratio: "16:9"
+
+notes:
+  - App defaults to dark mode natively via adding class 'dark' to documentElement.
+  - SSE streaming relies on native Fetch API and ReadableStream parsing.
+  - Generates books using a POST to /api/books/:id/generate which returns server-sent events.

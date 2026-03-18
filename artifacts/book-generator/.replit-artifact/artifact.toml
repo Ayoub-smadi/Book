@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "AI Book Generator Pro"
+version = "1.0.0"
+id = "artifacts/book-generator"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 23583
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/book-generator run dev"
+
+[services.env]
+PORT = "23583"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/book-generator", "run", "build"]
+publicDir = "artifacts/book-generator/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
