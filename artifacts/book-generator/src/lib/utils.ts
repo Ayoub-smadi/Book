@@ -14,9 +14,10 @@ export function formatDate(dateString: string) {
   }
 }
 
-export function calculateEstimatedTime(chapters: number, words: number) {
-  // Rough estimate: ~10 seconds per chapter + base setup time
-  const totalSeconds = 15 + (chapters * (words / 150));
-  if (totalSeconds < 60) return `${Math.ceil(totalSeconds)} seconds`;
-  return `${Math.ceil(totalSeconds / 60)} minutes`;
+export function calculateEstimatedTime(_chapters: number, words: number) {
+  // All chapters generated in parallel — time ~ single chapter + overhead
+  const singleChapterSec = Math.ceil(words / 120);
+  const totalSeconds = 8 + singleChapterSec; // outline + parallel write + save
+  if (totalSeconds < 60) return `~${totalSeconds} seconds`;
+  return `~${Math.ceil(totalSeconds / 60)} min`;
 }
