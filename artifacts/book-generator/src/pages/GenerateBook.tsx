@@ -26,8 +26,8 @@ export default function GenerateBook() {
     targetAudience: "General Adults",
     toneStyle: "Engaging",
     pointOfView: "Third Person",
-    numberOfChapters: 10,
-    wordsPerChapter: 1500,
+    numberOfChapters: 15,
+    wordsPerChapter: 4000,
   });
 
   const isGenerating = genStatus === "generating";
@@ -216,11 +216,14 @@ export default function GenerateBook() {
                       <input 
                         type="range" 
                         name="wordsPerChapter"
-                        min="800" max="3000" step="200"
+                        min="2000" max="5000" step="500"
                         value={formData.wordsPerChapter}
                         onChange={handleChange}
                         className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-primary"
                       />
+                      <div className="flex justify-between text-xs text-slate-500 mt-1">
+                        <span>2,000</span><span>3,000</span><span>4,000</span><span>5,000</span>
+                      </div>
                     </div>
 
                     <div className="p-5 bg-primary/5 border border-primary/20 rounded-2xl flex justify-between items-center">
@@ -229,8 +232,8 @@ export default function GenerateBook() {
                         <p className="text-2xl font-bold text-white">~{estimatedWords.toLocaleString()} <span className="text-sm text-slate-400 font-normal">words</span></p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm text-slate-400">Est. Generation Time</p>
-                        <p className="text-lg font-medium text-primary">{calculateEstimatedTime(formData.numberOfChapters, formData.wordsPerChapter)}</p>
+                        <p className="text-sm text-slate-400">Estimated Pages (PDF)</p>
+                        <p className="text-lg font-medium text-primary">~{Math.ceil(estimatedWords / 280)} pages</p>
                       </div>
                     </div>
                   </div>

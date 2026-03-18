@@ -30,6 +30,7 @@ export const chaptersTable = pgTable("chapters", {
   summary: text("summary"),
   content: text("content"),
   wordCount: integer("word_count"),
+  imageKeyword: text("image_keyword"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

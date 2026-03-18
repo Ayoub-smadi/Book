@@ -170,7 +170,7 @@ router.get("/books/:id/pdf", async (req, res) => {
 
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="${book.title.replace(/[^a-z0-9]/gi, "_")}.pdf"`);
-  generatePdf(book, chapters, res);
+  await generatePdf(book, chapters, res);
 });
 
 export default router;
