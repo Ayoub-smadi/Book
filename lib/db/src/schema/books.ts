@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -13,6 +13,7 @@ export const booksTable = pgTable("books", {
   pointOfView: text("point_of_view").notNull(),
   numberOfChapters: integer("number_of_chapters").notNull(),
   wordsPerChapter: integer("words_per_chapter").notNull(),
+  generateImages: boolean("generate_images").notNull().default(false),
   status: text("status").notNull().default("pending"),
   bookDescription: text("book_description"),
   introduction: text("introduction"),
@@ -31,6 +32,7 @@ export const chaptersTable = pgTable("chapters", {
   content: text("content"),
   wordCount: integer("word_count"),
   imageKeyword: text("image_keyword"),
+  imageData: text("image_data"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

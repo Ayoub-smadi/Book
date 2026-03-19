@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { booksTable, chaptersTable, type Book, type Chapter } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { generateImageBuffer } from "@workspace/integrations-openai-ai-server/image";
 
 function getOpenAI(): OpenAI {
   return new OpenAI({
@@ -58,7 +59,7 @@ Return ONLY the JSON array, no markdown.`,
   }
 }
 
-async function generateChapter(book: Book, title: string, summary: string, num: number): Promise<string> {
+async function generateChapterText(book: Book, title: string, summary: string, num: number): Promise<string> {
   const target = Math.max(book.wordsPerChapter, 4000);
 
   return callAI(
@@ -83,6 +84,16 @@ Requirements:
 Target word count: ${target} words (write the full amount — do not stop early)`,
     8192
   );
+}
+
+async function generateChapterImage(title: string, keyword: string): Promise<string | null> {
+  try {
+    const prompt = `A high-quality, cinematic, atmospheric illustration for a book chapter titled "${title}". Theme: ${keyword}. Dramatic lighting, rich colors, evocative mood. Professional book art style.`;
+    const buf = await generateImageBuffer(prompt, "1024x1024");
+    return buf.toString("base64");
+  } catch {
+    return null;
+  }
 }
 
 async function generateDescription(book: Book, outline: ChapterOutline[]): Promise<string> {
@@ -146,44 +157,71 @@ export async function generateBook(book: Book, sendEvent: SendEvent): Promise<vo
       content: null,
       wordCount: null,
       imageKeyword: ch.imageKeyword,
+      imageData: null,
     }))
   ).returning();
 
-  sendEvent({
-    type: "progress",
-    step: "writing",
-    message: `Writing all ${chapterRecords.length} chapters simultaneously...`,
-  });
-
-  // Step 3: Generate ALL chapters + metadata in PARALLEL
-  const [chapterContents, bookDescription, introduction, conclusion, dedication] = await Promise.all([
-    // All chapters at once
-    Promise.all(
-      outline.map((ch, i) => generateChapter(book, ch.title, ch.summary, i + 1))
-    ),
+  // Step 3: Generate book metadata in parallel (description, intro, conclusion, dedication)
+  sendEvent({ type: "progress", step: "metadata", message: "Writing introduction, description and conclusion..." });
+  const [bookDescription, introduction, conclusion, dedication] = await Promise.all([
     generateDescription(book, outline),
     generateIntroduction(book),
     generateConclusion(book),
     generateDedication(book),
   ]);
 
-  // Step 4: Save all chapters
-  sendEvent({ type: "progress", step: "saving", message: "Saving your book..." });
+  // Step 4: Generate each chapter sequentially — save immediately after each
+  for (let i = 0; i < chapterRecords.length; i++) {
+    const record = chapterRecords[i];
+    const ch = outline[i];
+    const chNum = i + 1;
 
-  await Promise.all(
-    chapterRecords.map((record, i) => {
-      const content = chapterContents[i] ?? "";
-      const wordCount = content.split(/\s+/).filter(Boolean).length;
-      return db.update(chaptersTable).set({
-        content,
-        wordCount,
-        imageKeyword: outline[i]?.imageKeyword ?? null,
-        updatedAt: new Date(),
-      }).where(eq(chaptersTable.id, record.id));
-    })
-  );
+    sendEvent({
+      type: "progress",
+      step: "chapter",
+      message: `Writing Chapter ${chNum} of ${chapterRecords.length}: "${ch.title}"...`,
+      chapterNumber: chNum,
+      total: chapterRecords.length,
+    });
+
+    // Generate chapter text
+    const content = await generateChapterText(book, ch.title, ch.summary, chNum);
+    const wordCount = content.split(/\s+/).filter(Boolean).length;
+
+    // Optionally generate chapter image
+    let imageData: string | null = null;
+    if (book.generateImages) {
+      sendEvent({
+        type: "progress",
+        step: "image",
+        message: `Generating image for Chapter ${chNum}...`,
+        chapterNumber: chNum,
+        total: chapterRecords.length,
+      });
+      imageData = await generateChapterImage(ch.title, ch.imageKeyword);
+    }
+
+    // Save chapter immediately
+    await db.update(chaptersTable).set({
+      content,
+      wordCount,
+      imageData,
+      updatedAt: new Date(),
+    }).where(eq(chaptersTable.id, record.id));
+
+    // Notify frontend this chapter is done
+    sendEvent({
+      type: "chapter_saved",
+      chapterNumber: chNum,
+      total: chapterRecords.length,
+      title: ch.title,
+      wordCount,
+      hasImage: imageData !== null,
+    });
+  }
 
   // Step 5: Save book metadata
+  sendEvent({ type: "progress", step: "saving", message: "Finalizing your book..." });
   await db.update(booksTable).set({
     status: "complete",
     bookDescription,
@@ -201,14 +239,21 @@ export async function regenerateChapter(book: Book, chapter: Chapter, sendEvent:
     message: `Regenerating Chapter ${chapter.chapterNumber}: "${chapter.title}"...`,
   });
 
-  const content = await generateChapter(book, chapter.title, chapter.summary ?? "", chapter.chapterNumber);
+  const content = await generateChapterText(book, chapter.title, chapter.summary ?? "", chapter.chapterNumber);
   const wordCount = content.split(/\s+/).filter(Boolean).length;
+
+  let imageData: string | null = chapter.imageData ?? null;
+  if (book.generateImages) {
+    sendEvent({ type: "progress", step: "image", message: `Generating image for Chapter ${chapter.chapterNumber}...` });
+    imageData = await generateChapterImage(chapter.title, chapter.imageKeyword ?? chapter.title);
+  }
 
   await db.update(chaptersTable).set({
     content,
     wordCount,
+    imageData,
     updatedAt: new Date(),
   }).where(eq(chaptersTable.id, chapter.id));
 
-  sendEvent({ type: "chapter_updated", chapterId: chapter.id, content, wordCount });
+  sendEvent({ type: "chapter_updated", chapterId: chapter.id, content, wordCount, hasImage: imageData !== null });
 }
