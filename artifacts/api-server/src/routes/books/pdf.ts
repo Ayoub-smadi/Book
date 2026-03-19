@@ -1,54 +1,17 @@
 import PDFDocument from "pdfkit";
-import https from "https";
-import http from "http";
 import type { Response } from "express";
 import type { Book, Chapter } from "@workspace/db";
+import { generateImageBuffer } from "@workspace/integrations-openai-ai-server/image";
 
-async function fetchImageBuffer(keyword: string, fallbackIndex: number): Promise<Buffer | null> {
-  const cleanKeyword = encodeURIComponent(keyword.replace(/[^a-zA-Z0-9 ]/g, " ").trim().split(" ").slice(0, 2).join(","));
-
-  const sources = [
-    `https://loremflickr.com/800/400/${cleanKeyword}`,
-    `https://picsum.photos/seed/${fallbackIndex + 10}/800/400`,
-  ];
-
-  for (const url of sources) {
-    try {
-      const buf = await downloadUrl(url, 10000);
-      if (buf && buf.length > 5000) return buf;
-    } catch {
-      continue;
-    }
+async function generateChapterImage(chapter: Chapter, index: number): Promise<Buffer | null> {
+  const keyword = chapter.imageKeyword ?? chapter.title.split(" ").slice(0, 3).join(" ");
+  const prompt = `A high-quality, professional, cinematic illustration for a book chapter titled "${chapter.title}". Theme: ${keyword}. Dramatic lighting, rich colors, evocative and atmospheric mood. Wide aspect ratio, suitable for a book page header.`;
+  try {
+    const buf = await generateImageBuffer(prompt, "1024x1024");
+    return buf;
+  } catch {
+    return null;
   }
-  return null;
-}
-
-function downloadUrl(url: string, timeoutMs: number, redirectCount = 0): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    if (redirectCount > 5) return reject(new Error("Too many redirects"));
-
-    const lib = url.startsWith("https") ? https : http;
-    const req = lib.get(url, { timeout: timeoutMs }, (res) => {
-      if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        resolve(downloadUrl(res.headers.location, timeoutMs, redirectCount + 1));
-        return;
-      }
-      if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
-        reject(new Error(`HTTP ${res.statusCode}`));
-        return;
-      }
-      const chunks: Buffer[] = [];
-      res.on("data", (chunk: Buffer) => chunks.push(chunk));
-      res.on("end", () => resolve(Buffer.concat(chunks)));
-      res.on("error", reject);
-    });
-    req.on("timeout", () => { req.destroy(); reject(new Error("Timeout")); });
-    req.on("error", reject);
-  });
-}
-
-function countWords(text: string): number {
-  return text.split(/\s+/).filter(Boolean).length;
 }
 
 export async function generatePdf(book: Book, chapters: Chapter[], res: Response): Promise<void> {
@@ -67,18 +30,20 @@ export async function generatePdf(book: Book, chapters: Chapter[], res: Response
 
   doc.pipe(res);
 
-  const PRIMARY   = "#4F46E5";
-  const ACCENT    = "#7C3AED";
-  const TEXT      = "#111827";
-  const MUTED     = "#6B7280";
-  const LIGHT     = "#9CA3AF";
-  const RULE      = "#E5E7EB";
+  const PRIMARY = "#4F46E5";
+  const ACCENT  = "#7C3AED";
+  const TEXT    = "#111827";
+  const MUTED   = "#6B7280";
+  const LIGHT   = "#9CA3AF";
+  const RULE    = "#E5E7EB";
+  const DARK    = "#0F172A";
 
-  const lm  = doc.page.margins.left;
-  const tm  = doc.page.margins.top;
-  const bm  = doc.page.margins.bottom;
-  const pw  = doc.page.width  - lm - doc.page.margins.right;
-  const ph  = doc.page.height;
+  const lm = doc.page.margins.left;
+  const rm = doc.page.margins.right;
+  const tm = doc.page.margins.top;
+  const bm = doc.page.margins.bottom;
+  const pw = doc.page.width - lm - rm;
+  const ph = doc.page.height;
 
   let pageNum = 0;
 
@@ -145,14 +110,24 @@ export async function generatePdf(book: Book, chapters: Chapter[], res: Response
     }
   }
 
-  // ──────────────────────────── COVER ────────────────────────────
-  doc.rect(0, 0, doc.page.width, ph).fill("#0F172A");
+  // Pre-generate all chapter images in parallel before building PDF
+  const chapterImages: Array<Buffer | null> = await Promise.all(
+    chapters.map((ch, i) => generateChapterImage(ch, i))
+  );
 
-  for (let i = 0; i < 15; i++) {
-    const a = ((i / 15) * 0.45).toFixed(2);
-    doc.rect(0, ph * (i / 15), doc.page.width, ph / 15).fill(`rgba(79,70,229,${a})`);
+  // ──────────────────── COVER ────────────────────
+  doc.rect(0, 0, doc.page.width, ph).fill(DARK);
+
+  // Subtle gradient bands
+  for (let i = 0; i < 12; i++) {
+    doc.save()
+      .fillOpacity(i / 12 * 0.4)
+      .rect(0, ph * (i / 12), doc.page.width, ph / 12)
+      .fill(PRIMARY)
+      .restore();
   }
 
+  doc.fillOpacity(1);
   doc.rect(lm - 24, 130, 4, 320).fill(PRIMARY);
   doc.rect(lm - 24, 130, pw + 48, 4).fill(PRIMARY);
 
@@ -174,7 +149,7 @@ export async function generatePdf(book: Book, chapters: Chapter[], res: Response
   doc.moveDown(7).fontSize(9).fillColor("#475569")
     .text(`${chapters.length} Chapters  ·  ~${totalWords.toLocaleString()} Words  ·  ~${Math.ceil(totalWords / 280)} Pages`, lm, undefined, { width: pw, align: "left" });
 
-  // ──────────────────────────── DEDICATION ────────────────────────
+  // ──────────────────── DEDICATION ────────────────────
   if (book.dedication) {
     newPage();
     doc.y = tm + (ph - tm - bm) * 0.32;
@@ -184,7 +159,7 @@ export async function generatePdf(book: Book, chapters: Chapter[], res: Response
       .text("— " + book.authorName, lm, undefined, { width: pw, align: "center" });
   }
 
-  // ──────────────────────────── TABLE OF CONTENTS ─────────────────
+  // ──────────────────── TABLE OF CONTENTS ────────────────────
   newPage();
   sectionTitle("Table of Contents");
 
@@ -200,78 +175,92 @@ export async function generatePdf(book: Book, chapters: Chapter[], res: Response
     doc.moveDown(0.55);
   });
 
-  // ──────────────────────────── ABOUT THIS BOOK ───────────────────
+  // ──────────────────── ABOUT THIS BOOK ────────────────────
   if (book.bookDescription) {
     newPage();
     sectionTitle("About This Book");
     writeParagraphs(book.bookDescription);
   }
 
-  // ──────────────────────────── INTRODUCTION ──────────────────────
+  // ──────────────────── INTRODUCTION ────────────────────
   if (book.introduction) {
     newPage();
     sectionTitle("Introduction");
     writeParagraphs(book.introduction);
   }
 
-  // ──────────────────────────── CHAPTERS ──────────────────────────
+  // ──────────────────── CHAPTERS ────────────────────
   for (let i = 0; i < chapters.length; i++) {
     const chapter = chapters[i];
     if (!chapter.content) continue;
 
-    // ── Chapter opening page ─────────────────────────────────────
     doc.addPage();
     pageNum++;
 
-    // Full-bleed dark chapter header background (top third)
-    doc.rect(0, 0, doc.page.width, 260).fill("#0F172A");
-
-    // Accent left bar
-    doc.rect(0, 0, 6, 260).fill(ACCENT);
-
-    // Chapter number label
-    doc.fontSize(10).font("Helvetica").fillColor(ACCENT)
-      .text(`CHAPTER ${chapter.chapterNumber}`, lm, 44, { width: pw });
-
-    // Chapter title
-    doc.fontSize(26).font("Helvetica-Bold").fillColor("#FFFFFF")
-      .text(chapter.title, lm, 66, { width: pw });
-
-    // Thin rule
-    doc.moveTo(lm, 120).lineTo(lm + pw, 120).strokeColor(ACCENT).lineWidth(1.2).stroke();
-
-    // Word count hint
-    if (chapter.wordCount) {
-      doc.fontSize(9).font("Helvetica").fillColor("#64748B")
-        .text(`~${chapter.wordCount.toLocaleString()} words`, lm, 130, { width: pw });
-    }
-
-    // ── Fetch & embed image ──────────────────────────────────────
-    const imgKeyword = chapter.imageKeyword ?? chapter.title.split(" ").slice(0, 2).join(" ");
-    let imgBuf: Buffer | null = null;
-    try { imgBuf = await fetchImageBuffer(imgKeyword, i); } catch { imgBuf = null; }
-
-    const IMG_TOP  = 160;
-    const IMG_H    = 200;
-    const IMG_W    = doc.page.width;
+    const imgBuf = chapterImages[i] ?? null;
 
     if (imgBuf) {
+      // Full dark header + AI image layout
+      const HEADER_H = 220;
+      const IMG_H = 220;
+      const IMG_TOP = HEADER_H;
+
+      doc.rect(0, 0, doc.page.width, HEADER_H).fill(DARK);
+      doc.rect(0, 0, 6, HEADER_H).fill(ACCENT);
+
+      doc.fontSize(10).font("Helvetica").fillColor(ACCENT)
+        .text(`CHAPTER ${chapter.chapterNumber}`, lm, 40, { width: pw });
+
+      doc.fontSize(24).font("Helvetica-Bold").fillColor("#FFFFFF")
+        .text(chapter.title, lm, 62, { width: pw });
+
+      doc.moveTo(lm, 112).lineTo(lm + pw, 112).strokeColor(ACCENT).lineWidth(1.2).stroke();
+
+      if (chapter.wordCount) {
+        doc.fontSize(9).font("Helvetica").fillColor("#64748B")
+          .text(`~${chapter.wordCount.toLocaleString()} words`, lm, 122, { width: pw });
+      }
+
       try {
-        doc.image(imgBuf, 0, IMG_TOP, { width: IMG_W, height: IMG_H, cover: [IMG_W, IMG_H] });
-        // Dark gradient overlay on image bottom for readability
-        doc.rect(0, IMG_TOP + IMG_H - 40, IMG_W, 40).fill("rgba(15,23,42,0.55)");
-        // Image caption
-        doc.fontSize(7.5).font("Helvetica-Oblique").fillColor("rgba(255,255,255,0.7)")
-          .text(chapter.title, lm, IMG_TOP + IMG_H - 18, { width: pw, align: "right" });
-      } catch { /* skip image on error */ }
+        doc.image(imgBuf, 0, IMG_TOP, { width: doc.page.width, height: IMG_H, cover: [doc.page.width, IMG_H] });
+        // Overlay at bottom of image for readability
+        doc.save()
+          .fillOpacity(0.6)
+          .rect(0, IMG_TOP + IMG_H - 36, doc.page.width, 36)
+          .fill(DARK)
+          .restore();
+        doc.fillOpacity(1)
+          .fontSize(7.5).font("Helvetica-Oblique").fillColor("#CBD5E1")
+          .text(chapter.title, lm, IMG_TOP + IMG_H - 22, { width: pw, align: "right" });
+      } catch { /* skip on error */ }
+
+      footer(pageNum);
+      doc.y = IMG_TOP + IMG_H + 20;
+
+    } else {
+      // No image — compact dark header only
+      const HEADER_H = 200;
+      doc.rect(0, 0, doc.page.width, HEADER_H).fill(DARK);
+      doc.rect(0, 0, 6, HEADER_H).fill(ACCENT);
+
+      doc.fontSize(10).font("Helvetica").fillColor(ACCENT)
+        .text(`CHAPTER ${chapter.chapterNumber}`, lm, 50, { width: pw });
+
+      doc.fontSize(26).font("Helvetica-Bold").fillColor("#FFFFFF")
+        .text(chapter.title, lm, 74, { width: pw });
+
+      doc.moveTo(lm, 132).lineTo(lm + pw, 132).strokeColor(ACCENT).lineWidth(1.2).stroke();
+
+      if (chapter.wordCount) {
+        doc.fontSize(9).font("Helvetica").fillColor("#64748B")
+          .text(`~${chapter.wordCount.toLocaleString()} words`, lm, 144, { width: pw });
+      }
+
+      footer(pageNum);
+      doc.y = HEADER_H + 20;
     }
 
-    // Footer on chapter opener
-    footer(pageNum);
-
-    // ── Content starts after image block ─────────────────────────
-    doc.y = IMG_TOP + IMG_H + 24;
-
+    // Write chapter paragraphs
     const paras = chapter.content.split(/\n\n+/).map(p => p.trim()).filter(p => p.length > 0);
 
     for (let pi = 0; pi < paras.length; pi++) {
@@ -310,16 +299,16 @@ export async function generatePdf(book: Book, chapters: Chapter[], res: Response
       .strokeColor("#D1D5DB").lineWidth(0.5).stroke();
   }
 
-  // ──────────────────────────── CONCLUSION ────────────────────────
+  // ──────────────────── CONCLUSION ────────────────────
   if (book.conclusion) {
     newPage();
     sectionTitle("Conclusion");
     writeParagraphs(book.conclusion);
   }
 
-  // ──────────────────────────── BACK COVER ────────────────────────
+  // ──────────────────── BACK COVER ────────────────────
   doc.addPage();
-  doc.rect(0, 0, doc.page.width, ph).fill("#0F172A");
+  doc.rect(0, 0, doc.page.width, ph).fill(DARK);
   doc.fillColor(PRIMARY).fontSize(24).font("Helvetica-Bold")
     .text(book.title, lm, ph / 2 - 60, { width: pw, align: "center" });
   doc.moveDown(0.5).fontSize(12).font("Helvetica").fillColor("#94A3B8")

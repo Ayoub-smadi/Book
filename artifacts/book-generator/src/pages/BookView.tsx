@@ -138,6 +138,7 @@ export default function BookView() {
 // Separate component for chapter to manage edit state isolatedly
 function ChapterEditor({ bookId, chapter }: { bookId: number; chapter: Chapter }) {
   const [isEditing, setIsEditing] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
   const [content, setContent] = useState(chapter.content || "");
   const { mutateAsync: update, isPending } = useUpdateChapter();
   const queryClient = useQueryClient();
@@ -154,13 +155,42 @@ function ChapterEditor({ bookId, chapter }: { bookId: number; chapter: Chapter }
     }
   };
 
-  const handleRegenerateStub = async () => {
-    toast({ 
-      title: "Regenerating Chapter", 
-      description: "Triggered regeneration API. (Note: Depending on backend spec, this might take time).",
-    });
-    // Fallback: If there's a real API it would be called here.
-    // fetch(`/api/books/${bookId}/chapters/${chapter.id}/regenerate`, { method: 'PATCH' });
+  const handleRegenerate = async () => {
+    setIsRegenerating(true);
+    toast({ title: "Regenerating...", description: `Rewriting Chapter ${chapter.chapterNumber}. This may take a minute.` });
+    try {
+      const response = await fetch(`/api/books/${bookId}/chapters/${chapter.id}/regenerate`, {
+        method: "POST",
+      });
+      if (!response.ok || !response.body) throw new Error("Failed to start regeneration");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n\n");
+        buf = lines.pop() || "";
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            const data = JSON.parse(line.slice(6));
+            if (data.type === "chapter_updated") {
+              setContent(data.content ?? "");
+            }
+          }
+        }
+      }
+
+      queryClient.invalidateQueries({ queryKey: getGetBookQueryKey(bookId) });
+      toast({ title: "Done", description: `Chapter ${chapter.chapterNumber} has been rewritten.` });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Regeneration Failed", description: err.message });
+    } finally {
+      setIsRegenerating(false);
+    }
   };
 
   return (
@@ -174,10 +204,12 @@ function ChapterEditor({ bookId, chapter }: { bookId: number; chapter: Chapter }
         {!isEditing && (
           <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-2 mt-4 sm:mt-0">
              <button 
-              onClick={handleRegenerateStub}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-sm font-medium hover:bg-slate-700 hover:text-white transition-colors"
+              onClick={handleRegenerate}
+              disabled={isRegenerating}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-sm font-medium hover:bg-slate-700 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <RefreshCw className="w-4 h-4" /> Regenerate
+              {isRegenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              {isRegenerating ? "Regenerating..." : "Regenerate"}
             </button>
             <button 
               onClick={() => setIsEditing(true)}

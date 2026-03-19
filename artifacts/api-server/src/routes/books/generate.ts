@@ -59,26 +59,29 @@ Return ONLY the JSON array, no markdown.`,
 }
 
 async function generateChapter(book: Book, title: string, summary: string, num: number): Promise<string> {
-  const target = Math.max(book.wordsPerChapter, 2000);
+  const target = Math.max(book.wordsPerChapter, 4000);
 
   return callAI(
-    `You are a bestselling ${book.category} author writing in a ${book.toneStyle.toLowerCase()} tone, ${book.pointOfView.toLowerCase()} POV, for ${book.targetAudience} readers. Write rich, immersive, human-quality prose.`,
+    `You are a bestselling ${book.category} author writing in a ${book.toneStyle.toLowerCase()} tone, ${book.pointOfView.toLowerCase()} POV, for ${book.targetAudience} readers. Write rich, immersive, human-quality prose. Every chapter must be long, detailed, and fully developed — never cut short.`,
     `Write Chapter ${num} of "${book.title}".
 
 Chapter Title: ${title}
 Chapter Summary: ${summary}
 
 Requirements:
-- Write approximately ${target} words of compelling prose
-- Open with a gripping first paragraph
-- Use vivid sensory details, varied sentence lengths, dialogue where natural
-- Show emotions through actions and internal thoughts
-- Develop ideas fully — no summarizing, always expand
-- End with a memorable final line
-- Write ONLY the chapter prose, no title heading
+- Write EXACTLY ${target} words of compelling, detailed prose — this is a hard minimum
+- Open with a gripping, immersive first paragraph
+- Use vivid sensory details: sights, sounds, smells, textures
+- Vary sentence length for rhythm — short punches and longer flowing sentences
+- Include natural dialogue where appropriate
+- Show emotions through actions, body language, and internal thoughts
+- Develop every scene and idea fully — never summarize, always expand
+- Include at least 6–8 substantial paragraphs
+- End with a memorable, powerful final line
+- Write ONLY the chapter prose, no chapter title or heading
 
-Target: ~${target} words`,
-    6000
+Target word count: ${target} words (write the full amount — do not stop early)`,
+    8192
   );
 }
 

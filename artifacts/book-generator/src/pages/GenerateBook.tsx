@@ -26,8 +26,8 @@ export default function GenerateBook() {
     targetAudience: "General Adults",
     toneStyle: "Engaging",
     pointOfView: "Third Person",
-    numberOfChapters: 15,
-    wordsPerChapter: 4000,
+    numberOfChapters: 10,
+    wordsPerChapter: 5500,
   });
 
   const isGenerating = genStatus === "generating";
@@ -216,13 +216,13 @@ export default function GenerateBook() {
                       <input 
                         type="range" 
                         name="wordsPerChapter"
-                        min="2000" max="5000" step="500"
+                        min="3000" max="7000" step="500"
                         value={formData.wordsPerChapter}
                         onChange={handleChange}
                         className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-primary"
                       />
                       <div className="flex justify-between text-xs text-slate-500 mt-1">
-                        <span>2,000</span><span>3,000</span><span>4,000</span><span>5,000</span>
+                        <span>3,000</span><span>4,500</span><span>6,000</span><span>7,000</span>
                       </div>
                     </div>
 
