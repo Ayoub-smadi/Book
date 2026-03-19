@@ -3,15 +3,17 @@ import { db } from "@workspace/db";
 import { booksTable, chaptersTable, type Book, type Chapter } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
-const openai = new OpenAI({
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-});
+function getOpenAI(): OpenAI {
+  return new OpenAI({
+    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  });
+}
 
 type SendEvent = (data: object) => void;
 
 async function callAI(system: string, user: string, maxTokens = 4096): Promise<string> {
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "gpt-5.2",
     max_completion_tokens: maxTokens,
     messages: [
